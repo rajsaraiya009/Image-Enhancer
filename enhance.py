@@ -12,62 +12,13 @@ import numpy as np
 
 def enhance_jewelry_image(image_path, output_path=None, s_thresh=14, morph_kernel_size=5, 
                           upscale_factor=1, upscale_method="lanczos",
-                          remove_dust=True, robust_crop=True, fill_holes=True,
-                          back_view_coords=None, crop_image=True):
+                          remove_dust=True, robust_crop=True, fill_holes=True):
     # 1. Load original image
     img = cv2.imread(image_path)
     if img is None:
         raise FileNotFoundError(f"Could not load image at path: {image_path}")
     
     h, w = img.shape[:2]
-
-    # Crop and enhance back view if coordinates are supplied
-    back_view_img = None
-    if back_view_coords is not None:
-        bx_pct, by_pct, bw_pct, bh_pct = back_view_coords
-        
-        # Convert percentages to actual pixel values
-        bx = int(bx_pct * w / 100.0)
-        by = int(by_pct * h / 100.0)
-        bw = int(bw_pct * w / 100.0)
-        bh = int(bh_pct * h / 100.0)
-        
-        # Ensure within bounds
-        bx = max(0, min(bx, w - 1))
-        by = max(0, min(by, h - 1))
-        bw = max(10, min(bw, w - bx))
-        bh = max(10, min(bh, h - by))
-        
-        # Crop raw back view
-        raw_back_view = img[by:by+bh, bx:bx+bw]
-        
-        # Save to temporary path and process using this enhancer recursively (no double crop, 2x zoom)
-        temp_input_path = image_path.replace("_input", "_back_view_raw")
-        temp_output_path = image_path.replace("_input", "_back_view_enhanced")
-        cv2.imwrite(temp_input_path, raw_back_view)
-        
-        try:
-            enhance_jewelry_image(
-                temp_input_path,
-                temp_output_path,
-                s_thresh=s_thresh,
-                upscale_factor=2,
-                upscale_method="lanczos",
-                remove_dust=False,
-                robust_crop=False,
-                fill_holes=fill_holes,
-                back_view_coords=None,
-                crop_image=False
-            )
-            back_view_img = cv2.imread(temp_output_path)
-            
-            # Clean up temporary files
-            if os.path.exists(temp_input_path):
-                os.remove(temp_input_path)
-            if os.path.exists(temp_output_path):
-                os.remove(temp_output_path)
-        except Exception as ex:
-            print(f"Error enhancing back view: {ex}")
     
     # 2. Segment jewelry for old-style crop fallback
     hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
@@ -78,43 +29,39 @@ def enhance_jewelry_image(image_path, output_path=None, s_thresh=14, morph_kerne
     mask_cleaned = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
     
     # Crop borders: Way 2 (Robust Crop) vs Old crop
-    if crop_image:
-        if robust_crop:
-            print("Using Way 2: Robust Luminance Crop...")
-            lab_orig = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
-            l_orig, _, _ = cv2.split(lab_orig)
-            _, card_mask = cv2.threshold(l_orig, 160, 255, cv2.THRESH_BINARY)
-            contours, _ = cv2.findContours(card_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-            
-            if len(contours) > 0:
-                largest_contour = max(contours, key=cv2.contourArea)
-                x_min, y_min, w_c, h_c = cv2.boundingRect(largest_contour)
-                margin = 25
-                y_min = max(0, y_min + margin)
-                y_max = min(h, y_min + h_c - margin)
-                x_min = max(0, x_min + margin)
-                x_max = min(w, x_min + w_c - margin)
-                cropped_img = img[y_min:y_max, x_min:x_max]
-            else:
-                cropped_img = img
+    if robust_crop:
+        print("Using Way 2: Robust Luminance Crop...")
+        lab_orig = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+        l_orig, _, _ = cv2.split(lab_orig)
+        _, card_mask = cv2.threshold(l_orig, 160, 255, cv2.THRESH_BINARY)
+        contours, _ = cv2.findContours(card_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        
+        if len(contours) > 0:
+            largest_contour = max(contours, key=cv2.contourArea)
+            x_min, y_min, w_c, h_c = cv2.boundingRect(largest_contour)
+            margin = 25
+            y_min = max(0, y_min + margin)
+            y_max = min(h, y_min + h_c - margin)
+            x_min = max(0, x_min + margin)
+            x_max = min(w, x_min + w_c - margin)
+            cropped_img = img[y_min:y_max, x_min:x_max]
         else:
-            print("Using Old Saturation-Based Crop...")
-            coords = np.argwhere(mask_cleaned > 0)
-            if len(coords) == 0:
-                cropped_img = img
-            else:
-                y_min, x_min = coords.min(axis=0)
-                y_max, x_max = coords.max(axis=0)
-                margin_y = int((y_max - y_min) * 0.08)
-                margin_x = int((x_max - x_min) * 0.08)
-                y_min = max(0, y_min - margin_y)
-                y_max = min(h, y_max + margin_y)
-                x_min = max(0, x_min - margin_x)
-                x_max = min(w, x_min + margin_x)
-                cropped_img = img[y_min:y_max, x_min:x_max]
+            cropped_img = img
     else:
-        print("Skipping cropping for back-view sub-image...")
-        cropped_img = img
+        print("Using Old Saturation-Based Crop...")
+        coords = np.argwhere(mask_cleaned > 0)
+        if len(coords) == 0:
+            cropped_img = img
+        else:
+            y_min, x_min = coords.min(axis=0)
+            y_max, x_max = coords.max(axis=0)
+            margin_y = int((y_max - y_min) * 0.08)
+            margin_x = int((x_max - x_min) * 0.08)
+            y_min = max(0, y_min - margin_y)
+            y_max = min(h, y_max + margin_y)
+            x_min = max(0, x_min - margin_x)
+            x_max = min(w, x_min + margin_x)
+            cropped_img = img[y_min:y_max, x_min:x_max]
 
     # 3. Handle Upscaling (1x, 2x, or 4x)
     if upscale_factor > 1:
@@ -257,50 +204,6 @@ def enhance_jewelry_image(image_path, output_path=None, s_thresh=14, morph_kerne
     # 10. Blend the enhanced BGR with pure white using the feather mask
     white_bg = np.ones_like(enhanced_bgr) * 255
     final_result = (enhanced_bgr * feather_mask + white_bg * (1.0 - feather_mask)).astype(np.uint8)
-
-    # 11. Composite the back view image if available
-    if back_view_img is not None:
-        h_u, w_u = final_result.shape[:2]
-        
-        # Inset size: 22% of the main image width
-        inset_w = int(w_u * 0.22)
-        inset_h = int(inset_w * back_view_img.shape[0] / back_view_img.shape[1])
-        
-        inset_resized = cv2.resize(back_view_img, (inset_w, inset_h), interpolation=cv2.INTER_AREA)
-        
-        # Add a thin grey border around the inset
-        border_thickness = 2
-        inset_bordered = cv2.copyMakeBorder(
-            inset_resized, 
-            border_thickness, border_thickness, border_thickness, border_thickness, 
-            cv2.BORDER_CONSTANT, value=[220, 220, 220]
-        )
-        
-        inset_h_b, inset_w_b = inset_bordered.shape[:2]
-        
-        # Position at bottom-right with a 4% margin from the edges
-        margin_x = int(w_u * 0.04)
-        margin_y = int(h_u * 0.04)
-        
-        start_x = w_u - inset_w_b - margin_x
-        inset_y = h_u - inset_h_b - margin_y
-        
-        # Position text above the inset box
-        font = cv2.FONT_HERSHEY_SIMPLEX
-        font_scale = 0.8 * (w_u / 1200.0)
-        font_scale = max(0.5, min(font_scale, 1.5))
-        thickness = max(1, int(2 * (w_u / 1200.0)))
-        
-        text = "BACK VIEW :"
-        text_x = start_x
-        text_y = inset_y - 12
-        
-        if inset_y > 0 and start_x > 0:
-            # Draw back view text in deep premium red (BGR: 40, 40, 230)
-            cv2.putText(final_result, text, (text_x, text_y), font, font_scale, (40, 40, 230), thickness, cv2.LINE_AA)
-            
-            # Place inset
-            final_result[inset_y:inset_y+inset_h_b, start_x:start_x+inset_w_b] = inset_bordered
 
     if output_path:
         cv2.imwrite(output_path, final_result)

@@ -337,99 +337,6 @@
             margin-top: 1rem;
         }
 
-        /* Crop / Selection Tool Styles */
-        .crop-container {
-            display: none;
-            flex-direction: column;
-            gap: 0.5rem;
-            margin-top: 0.5rem;
-        }
-
-        .crop-wrapper {
-            position: relative;
-            display: inline-block;
-            max-width: 100%;
-            background: rgba(0, 0, 0, 0.2);
-            border-radius: 8px;
-            border: 1px solid var(--card-border);
-            padding: 5px;
-            box-sizing: border-box;
-            text-align: center;
-        }
-
-        .crop-img-box {
-            position: relative;
-            display: inline-block;
-            max-width: 100%;
-        }
-
-        .crop-img-box img {
-            max-width: 100%;
-            max-height: 250px;
-            display: block;
-            user-select: none;
-            -webkit-user-drag: none;
-            border-radius: 4px;
-        }
-
-        .crop-box {
-            position: absolute;
-            border: 2px dashed #ff3333;
-            background: rgba(255, 51, 51, 0.15);
-            cursor: move;
-            display: block;
-            box-sizing: border-box;
-            touch-action: none;
-            box-shadow: 0 0 10px rgba(0,0,0,0.5);
-        }
-
-        .resizer {
-            position: absolute;
-            width: 10px;
-            height: 10px;
-            background: #ff3333;
-            border-radius: 50%;
-            border: 1px solid #fff;
-        }
-
-        .resizer.tl { left: -5px; top: -5px; cursor: nwse-resize; }
-        .resizer.tr { right: -5px; top: -5px; cursor: nesw-resize; }
-        .resizer.bl { left: -5px; bottom: -5px; cursor: nesw-resize; }
-        .resizer.br { right: -5px; bottom: -5px; cursor: nwse-resize; }
-
-        .crop-label {
-            position: absolute;
-            top: 2px;
-            left: 4px;
-            color: #fff;
-            font-size: 9px;
-            font-weight: 700;
-            background: #ff3333;
-            padding: 1px 4px;
-            border-radius: 2px;
-            font-family: inherit;
-            pointer-events: none;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        /* Toggle switch styling */
-        .toggle-container {
-            display: flex;
-            align-items: center;
-            gap: 0.6rem;
-            font-weight: 600;
-            cursor: pointer;
-            user-select: none;
-            margin-top: 0.5rem;
-        }
-
-        .toggle-container input {
-            width: 18px;
-            height: 18px;
-            accent-color: var(--accent-gold);
-            cursor: pointer;
-        }
     </style>
 </head>
 <body>
@@ -468,30 +375,6 @@
                 </select>
             </div>
 
-            <div class="control-group" id="back-view-control-group" style="display: none;">
-                <label class="toggle-container">
-                    <input type="checkbox" id="toggle-back-view">
-                    <span>Include Back View Inset</span>
-                </label>
-                
-                <div class="crop-container" id="crop-container">
-                    <div class="crop-wrapper">
-                        <div class="crop-img-box">
-                            <img id="crop-preview-img" alt="Back View Selection Preview" />
-                            <div id="crop-box" class="crop-box">
-                                <div class="resizer tl" data-handle="tl"></div>
-                                <div class="resizer tr" data-handle="tr"></div>
-                                <div class="resizer bl" data-handle="bl"></div>
-                                <div class="resizer br" data-handle="br"></div>
-                                <div class="crop-label">BACK VIEW</div>
-                            </div>
-                        </div>
-                    </div>
-                    <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.2rem;">
-                        Drag or resize the red box to highlight detail
-                    </div>
-                </div>
-            </div>
 
             <button class="btn" id="enhance-btn" disabled>Enhance Jewelry</button>
         </section>
@@ -543,15 +426,7 @@
         const downloadBtn = document.getElementById('download-btn');
         const spinner = document.getElementById('loading-spinner');
 
-        const toggleBackView = document.getElementById('toggle-back-view');
-        const backViewControlGroup = document.getElementById('back-view-control-group');
-        const cropContainer = document.getElementById('crop-container');
-        const cropImg = document.getElementById('crop-preview-img');
-        const cropBox = document.getElementById('crop-box');
-
         let selectedFile = null;
-        let hasBackView = false;
-        let boxState = { x: 15, y: 15, w: 35, h: 35 };
 
         // Sync slider text
         sThreshSlider.addEventListener('input', (e) => {
@@ -596,149 +471,7 @@
             // Highlight dropzone
             dropzone.querySelector('p').textContent = file.name;
             dropzone.querySelector('span').textContent = 'File ready to process';
-
-            // Load to crop preview
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                cropImg.src = e.target.result;
-                backViewControlGroup.style.display = 'block';
-            };
-            reader.readAsDataURL(file);
         }
-
-        toggleBackView.addEventListener('change', () => {
-            if (toggleBackView.checked) {
-                cropContainer.style.display = 'flex';
-                hasBackView = true;
-                setTimeout(updateCropBoxUI, 50);
-            } else {
-                cropContainer.style.display = 'none';
-                hasBackView = false;
-            }
-        });
-
-        function updateCropBoxUI() {
-            if (!hasBackView) return;
-            const imgW = cropImg.clientWidth;
-            const imgH = cropImg.clientHeight;
-            if (!imgW || !imgH) return;
-            
-            boxState.w = Math.max(10, Math.min(boxState.w, 100));
-            boxState.h = Math.max(10, Math.min(boxState.h, 100));
-            boxState.x = Math.max(0, Math.min(boxState.x, 100 - boxState.w));
-            boxState.y = Math.max(0, Math.min(boxState.y, 100 - boxState.h));
-            
-            cropBox.style.left = (boxState.x * imgW / 100) + 'px';
-            cropBox.style.top = (boxState.y * imgH / 100) + 'px';
-            cropBox.style.width = (boxState.w * imgW / 100) + 'px';
-            cropBox.style.height = (boxState.h * imgH / 100) + 'px';
-        }
-
-        cropImg.onload = () => {
-            if (toggleBackView.checked) {
-                updateCropBoxUI();
-            }
-        };
-
-        let isDragging = false;
-        let isResizing = false;
-        let resizeHandle = '';
-        let startX, startY;
-        let startBoxLeft, startBoxTop, startBoxWidth, startBoxHeight;
-
-        cropBox.addEventListener('pointerdown', (e) => {
-            if (e.target.classList.contains('resizer')) {
-                isResizing = true;
-                resizeHandle = e.target.getAttribute('data-handle');
-            } else {
-                isDragging = true;
-            }
-            
-            startX = e.clientX;
-            startY = e.clientY;
-            
-            const imgW = cropImg.clientWidth;
-            const imgH = cropImg.clientHeight;
-            startBoxLeft = boxState.x * imgW / 100;
-            startBoxTop = boxState.y * imgH / 100;
-            startBoxWidth = boxState.w * imgW / 100;
-            startBoxHeight = boxState.h * imgH / 100;
-            
-            cropBox.setPointerCapture(e.pointerId);
-            e.stopPropagation();
-            e.preventDefault();
-        });
-
-        cropBox.addEventListener('pointermove', (e) => {
-            if (!isDragging && !isResizing) return;
-            
-            const dx = e.clientX - startX;
-            const dy = e.clientY - startY;
-            const imgW = cropImg.clientWidth;
-            const imgH = cropImg.clientHeight;
-            if (!imgW || !imgH) return;
-            
-            if (isDragging) {
-                let newLeft = startBoxLeft + dx;
-                let newTop = startBoxTop + dy;
-                
-                newLeft = Math.max(0, Math.min(newLeft, imgW - startBoxWidth));
-                newTop = Math.max(0, Math.min(newTop, imgH - startBoxHeight));
-                
-                boxState.x = (newLeft / imgW) * 100;
-                boxState.y = (newTop / imgH) * 100;
-            } else if (isResizing) {
-                let newLeft = startBoxLeft;
-                let newTop = startBoxTop;
-                let newW = startBoxWidth;
-                let newH = startBoxHeight;
-                
-                const minSize = 25;
-                
-                if (resizeHandle.includes('r')) {
-                    newW = Math.max(minSize, Math.min(startBoxWidth + dx, imgW - startBoxLeft));
-                }
-                if (resizeHandle.includes('l')) {
-                    const potentialW = startBoxWidth - dx;
-                    if (potentialW >= minSize) {
-                        newLeft = Math.max(0, startBoxLeft + dx);
-                        newW = startBoxWidth + (startBoxLeft - newLeft);
-                    }
-                }
-                if (resizeHandle.includes('b')) {
-                    newH = Math.max(minSize, Math.min(startBoxHeight + dy, imgH - startBoxTop));
-                }
-                if (resizeHandle.includes('t')) {
-                    const potentialH = startBoxHeight - dy;
-                    if (potentialH >= minSize) {
-                        newTop = Math.max(0, startBoxTop + dy);
-                        newH = startBoxHeight + (startBoxTop - newTop);
-                    }
-                }
-                
-                boxState.x = (newLeft / imgW) * 100;
-                boxState.y = (newTop / imgH) * 100;
-                boxState.w = (newW / imgW) * 100;
-                boxState.h = (newH / imgH) * 100;
-            }
-            
-            updateCropBoxUI();
-        });
-
-        const endPointer = (e) => {
-            isDragging = false;
-            isResizing = false;
-            resizeHandle = '';
-        };
-
-        cropBox.addEventListener('pointerup', endPointer);
-        cropBox.addEventListener('pointercancel', endPointer);
-
-        window.addEventListener('resize', () => {
-            if (toggleBackView.checked) {
-                updateCropBoxUI();
-            }
-        });
 
         enhanceBtn.addEventListener('click', async () => {
             if (!selectedFile) return;
@@ -771,12 +504,7 @@
             formData.append('upscale_factor', factor);
             formData.append('upscale_method', method);
             
-            if (hasBackView) {
-                formData.append('back_view_x', boxState.x);
-                formData.append('back_view_y', boxState.y);
-                formData.append('back_view_w', boxState.w);
-                formData.append('back_view_h', boxState.h);
-            }
+
 
             try {
                 const response = await fetch('/enhance', {

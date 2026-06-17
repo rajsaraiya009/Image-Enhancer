@@ -33,24 +33,6 @@ def enhance():
     robust_crop = request.form.get('robust_crop', 'true').lower() == 'true'
     fill_holes = request.form.get('fill_holes', 'true').lower() == 'true'
     
-    # Parse back view coordinates (percentages)
-    back_view_x = request.form.get('back_view_x')
-    back_view_y = request.form.get('back_view_y')
-    back_view_w = request.form.get('back_view_w')
-    back_view_h = request.form.get('back_view_h')
-    
-    back_view_coords = None
-    if back_view_x is not None and back_view_y is not None and back_view_w is not None and back_view_h is not None:
-        try:
-            back_view_coords = (
-                float(back_view_x),
-                float(back_view_y),
-                float(back_view_w),
-                float(back_view_h)
-            )
-        except ValueError:
-            pass
-    
     # Save uploaded file
     file_id = str(uuid.uuid4())
     ext = os.path.splitext(file.filename)[1]
@@ -72,8 +54,7 @@ def enhance():
             upscale_method=upscale_method,
             remove_dust=remove_dust,
             robust_crop=robust_crop,
-            fill_holes=fill_holes,
-            back_view_coords=back_view_coords
+            fill_holes=fill_holes
         )
         return jsonify({
             'input_url': f'/uploads/{input_filename}',
